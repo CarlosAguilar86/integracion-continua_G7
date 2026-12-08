@@ -1,0 +1,38 @@
+name: CI Pipeline - Gestor de Tareas G7
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: 2. Construir imágenes con Docker Compose
+        run: docker compose build
+
+      - name: 3. Levantar contenedores (API y PostgreSQL)
+        run: docker compose up -d
+
+      - name: 4. Esperar inicialización y verificar estado
+        run: |
+          sleep 8
+          docker compose ps
+
+      - name: 5. Ejecutar pruebas de integración (Health & Tasks)
+        run: |
+          curl -f http://localhost:8000/health
+          curl -f -X POST http://localhost:8000/tasks \
+               -H "Content-Type: application/json" \
+               -d '{"title": "Prueba automatizada desde GitHub Actions"}'
+          curl -f http://localhost:8000/tasks
+
+      - name: 6. Apagar y limpiar contenedores
+        if: always()
+        run: docker compose down
